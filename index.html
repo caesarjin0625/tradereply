@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeReply AI · 外贸询盘智能回复</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11;
+    --surface: #16181c;
+    --surface2: #1e2025;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #f0f0f0;
+    --muted: #888;
+    --accent: #4ade80;
+    --accent-dim: rgba(74,222,128,0.12);
+    --accent-border: rgba(74,222,128,0.3);
+    --danger: #f87171;
+    --warn: #fbbf24;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 15px; }
+
+  /* Layout */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 240px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 0; position: fixed; top: 0; left: 0; height: 100vh; z-index: 10; }
+  .main { margin-left: 240px; flex: 1; display: flex; flex-direction: column; }
+
+  /* Sidebar */
+  .logo { padding: 24px 20px 20px; border-bottom: 1px solid var(--border); }
+  .logo-text { font-size: 16px; font-weight: 600; letter-spacing: -0.3px; }
+  .logo-text span { color: var(--accent); }
+  .logo-sub { font-size: 11px; color: var(--muted); margin-top: 3px; font-family: 'DM Mono', monospace; }
+  .nav { flex: 1; padding: 12px 10px; overflow-y: auto; }
+  .nav-section { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 10px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 14px; color: var(--muted); transition: all 0.15s; margin-bottom: 2px; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .sidebar-footer { padding: 16px 10px; border-top: 1px solid var(--border); }
+  .user-info { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+  .user-info:hover { background: var(--surface2); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-dim); border: 1px solid var(--accent-border); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--accent); flex-shrink: 0; }
+  .user-name { font-size: 13px; font-weight: 500; }
+  .user-plan { font-size: 11px; color: var(--muted); }
+  .quota-bar-wrap { padding: 10px; margin-top: 4px; }
+  .quota-label { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .quota-bar { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+  .quota-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.3s; }
+
+  /* Header */
+  .header { padding: 20px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface); }
+  .page-title { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-actions { display: flex; gap: 8px; }
+
+  /* Content */
+  .content { flex: 1; padding: 28px 32px; max-width: 1100px; width: 100%; }
+
+  /* Auth overlay */
+  .auth-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 100; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .auth-box { background: var(--surface); border: 1px solid var(--border2); border-radius: 16px; padding: 40px; width: 100%; max-width: 420px; }
+  .auth-logo { font-size: 22px; font-weight: 700; margin-bottom: 6px; }
+  .auth-logo span { color: var(--accent); }
+  .auth-sub { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+  .auth-tabs { display: flex; gap: 0; margin-bottom: 24px; background: var(--surface2); border-radius: var(--radius-sm); padding: 3px; }
+  .auth-tab { flex: 1; padding: 7px; text-align: center; font-size: 13px; font-weight: 500; border-radius: 6px; cursor: pointer; color: var(--muted); transition: all 0.15s; }
+  .auth-tab.active { background: var(--surface); color: var(--text); }
+  .form-group { margin-bottom: 14px; }
+  .form-label { font-size: 12px; font-weight: 500; color: var(--muted); margin-bottom: 5px; display: block; }
+  .form-input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 10px 14px; font-size: 14px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; transition: border 0.15s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-input::placeholder { color: var(--muted); }
+  .btn-primary { width: 100%; padding: 11px; background: var(--accent); color: #000; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: opacity 0.15s; margin-top: 4px; }
+  .btn-primary:hover { opacity: 0.88; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .auth-note { font-size: 12px; color: var(--muted); text-align: center; margin-top: 14px; }
+
+  /* Tool grid */
+  .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 800px) { .tool-grid { grid-template-columns: 1fr; } .sidebar { display: none; } .main { margin-left: 0; } }
+
+  /* Cards */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 14px; display: flex; align-items: center; gap: 7px; }
+  .card-title svg { width: 14px; height: 14px; }
+
+  /* Options */
+  .opts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .opt { padding: 5px 12px; border-radius: 20px; border: 1px solid var(--border2); background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .opt:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+  .opt.active { background: var(--accent-dim); color: var(--accent); border-color: var(--accent-border); }
+
+  /* Textarea */
+  textarea { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 13px; color: var(--text); font-family: 'DM Sans', sans-serif; resize: vertical; min-height: 130px; outline: none; line-height: 1.6; transition: border 0.15s; }
+  textarea:focus { border-color: var(--accent-border); }
+  textarea::placeholder { color: var(--muted); }
+
+  /* Generate btn */
+  .gen-btn { width: 100%; padding: 12px; background: var(--accent); color: #000; border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
+  .gen-btn:hover { opacity: 0.88; }
+  .gen-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* Result */
+  .result-area { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px; font-size: 13px; line-height: 1.75; color: var(--text); white-space: pre-wrap; min-height: 80px; }
+  .result-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn-sm { padding: 6px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border2); background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; font-family: 'DM Sans', sans-serif; display: flex; align-items: center; gap: 5px; transition: all 0.15s; }
+  .btn-sm:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+  .btn-sm.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Loading */
+  .loading-dots { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 13px; padding: 8px 0; }
+  .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,100%{opacity:0.2} 50%{opacity:1} }
+
+  /* History */
+  .history-list { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto; }
+  .history-item { padding: 12px 14px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; transition: border 0.15s; }
+  .history-item:hover { border-color: var(--border2); }
+  .history-meta { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .history-lang { font-size: 11px; font-family: 'DM Mono', monospace; color: var(--accent); }
+  .history-time { font-size: 11px; color: var(--muted); }
+  .history-preview { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty-state { text-align: center; padding: 32px; color: var(--muted); font-size: 13px; }
+
+  /* Company settings */
+  .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .setting-field { display: flex; flex-direction: column; gap: 4px; }
+  .setting-label { font-size: 11px; font-weight: 500; color: var(--muted); }
+  .setting-input { background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; transition: border 0.15s; }
+  .setting-input:focus { border-color: var(--accent-border); }
+  .save-settings-btn { margin-top: 12px; padding: 8px 20px; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .save-settings-btn:hover { background: var(--accent); color: #000; }
+
+  /* Badge */
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-green { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-border); }
+  .badge-warn { background: rgba(251,191,36,0.1); color: var(--warn); border: 1px solid rgba(251,191,36,0.3); }
+
+  /* Upgrade banner */
+  .upgrade-banner { background: linear-gradient(135deg, rgba(74,222,128,0.08), rgba(74,222,128,0.03)); border: 1px solid var(--accent-border); border-radius: var(--radius); padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .upgrade-text { font-size: 13px; color: var(--text); }
+  .upgrade-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .upgrade-btn { padding: 7px 16px; background: var(--accent); color: #000; border: none; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; white-space: nowrap; }
+
+  /* View switcher */
+  .view-nav { display: flex; gap: 4px; margin-bottom: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 4px; width: fit-content; }
+  .view-tab { padding: 6px 16px; border-radius: 6px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--muted); transition: all 0.15s; }
+  .view-tab.active { background: var(--surface2); color: var(--text); }
+
+  .section-gap { margin-top: 20px; }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .quota-warn { font-size: 12px; color: var(--danger); margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- Auth Overlay -->
+<div class="auth-overlay" id="authOverlay">
+  <div class="auth-box">
+    <div class="auth-logo">Trade<span>Reply</span> AI</div>
+    <div class="auth-sub">外贸询盘智能回复平台 · 登录开始使用</div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" onclick="switchAuth('login')" id="tab-login">登录</div>
+      <div class="auth-tab" onclick="switchAuth('register')" id="tab-register">注册</div>
+    </div>
+    <div id="auth-form-login">
+      <div class="form-group">
+        <label class="form-label">邮箱</label>
+        <input class="form-input" type="email" id="login-email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">密码</label>
+        <input class="form-input" type="password" id="login-pass" placeholder="••••••••">
+      </div>
+      <button class="btn-primary" onclick="doLogin()">登录</button>
+      <div class="auth-note">没有账号？<span style="color:var(--accent);cursor:pointer" onclick="switchAuth('register')">免费注册</span></div>
+    </div>
+    <div id="auth-form-register" style="display:none">
+      <div class="form-group">
+        <label class="form-label">姓名</label>
+        <input class="form-input" type="text" id="reg-name" placeholder="你的名字">
+      </div>
+      <div class="form-group">
+        <label class="form-label">邮箱</label>
+        <input class="form-input" type="email" id="reg-email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">密码</label>
+        <input class="form-input" type="password" id="reg-pass" placeholder="至少6位">
+      </div>
+      <button class="btn-primary" onclick="doRegister()">免费注册（每日10次）</button>
+      <div class="auth-note">注册即同意服务条款 · 免费版每日10次生成</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="app" id="mainApp" style="display:none">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">
+      <div class="logo-text">Trade<span>Reply</span> AI</div>
+      <div class="logo-sub">v1.0 · MVP</div>
+    </div>
+    <div class="nav">
+      <div class="nav-section">功能</div>
+      <div class="nav-item active" onclick="showView('tool')" id="nav-tool">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        智能回复
+      </div>
+      <div class="nav-item" onclick="showView('history')" id="nav-history">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        历史记录
+      </div>
+      <div class="nav-item" onclick="showView('settings')" id="nav-settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+        公司设置
+      </div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="quota-bar-wrap">
+        <div class="quota-label"><span>今日使用</span><span id="quota-label">0/10</span></div>
+        <div class="quota-bar"><div class="quota-fill" id="quota-fill" style="width:0%"></div></div>
+      </div>
+      <div class="user-info" onclick="doLogout()">
+        <div class="avatar" id="user-avatar">U</div>
+        <div>
+          <div class="user-name" id="user-name-display">用户</div>
+          <div class="user-plan">免费版 · 点击退出</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="header">
+      <div class="page-title" id="page-title">智能回复生成</div>
+      <div class="header-actions">
+        <span class="badge badge-green" id="plan-badge">免费版</span>
+      </div>
+    </div>
+    <div class="content">
+
+      <!-- Tool View -->
+      <div id="view-tool">
+        <div class="upgrade-banner" id="upgrade-banner">
+          <div>
+            <div class="upgrade-text">升级到专业版 · 无限次生成</div>
+            <div class="upgrade-sub">免费版每日限10次 · 专业版 ¥199/月，无限生成 + 优先响应</div>
+          </div>
+          <button class="upgrade-btn" onclick="alert('升级功能即将上线，请联系客服')">立即升级</button>
+        </div>
+        <div class="tool-grid">
+          <div>
+            <div class="card">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                回复设置
+              </div>
+              <div style="margin-bottom:12px">
+                <div style="font-size:12px;color:var(--muted);margin-bottom:6px">回复语言</div>
+                <div class="opts" id="lang-opts">
+                  <div class="opt active" data-val="English">英语</div>
+                  <div class="opt" data-val="Arabic">阿拉伯语</div>
+                  <div class="opt" data-val="Spanish">西班牙语</div>
+                  <div class="opt" data-val="French">法语</div>
+                  <div class="opt" data-val="Russian">俄语</div>
+                  <div class="opt" data-val="Portuguese">葡萄牙语</div>
+                </div>
+              </div>
+              <div style="margin-bottom:12px">
+                <div style="font-size:12px;color:var(--muted);margin-bottom:6px">语气风格</div>
+                <div class="opts" id="tone-opts">
+                  <div class="opt active" data-val="professional and formal">正式专业</div>
+                  <div class="opt" data-val="friendly and warm">友好亲切</div>
+                  <div class="opt" data-val="concise and direct">简洁直接</div>
+                </div>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:6px">产品类型</div>
+                <div class="opts" id="product-opts">
+                  <div class="opt active" data-val="hydraulic breaker / hydraulic hammer">液压锤</div>
+                  <div class="opt" data-val="construction machinery">工程机械</div>
+                  <div class="opt" data-val="industrial equipment">工业设备</div>
+                  <div class="opt" data-val="general export products">通用产品</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card section-gap">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                客户询盘内容
+              </div>
+              <textarea id="inquiry-input" placeholder="粘贴客户发来的询盘邮件内容...&#10;&#10;支持中文或英文"></textarea>
+              <div id="quota-warn" class="quota-warn" style="display:none">今日使用次数已达上限，请明天再试或升级到专业版</div>
+              <button class="gen-btn" id="gen-btn" onclick="generateReply()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                生成智能回复
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                AI 生成回复
+              </div>
+              <div id="loading-box" style="display:none">
+                <div class="loading-dots">
+                  <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+                  <span style="margin-left:4px">正在生成回复...</span>
+                </div>
+              </div>
+              <div id="result-placeholder" style="color:var(--muted);font-size:13px;padding:20px 0;text-align:center">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:0.3;margin-bottom:8px;display:block;margin:0 auto 8px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                回复内容将在这里显示
+              </div>
+              <div class="result-area" id="result-text" style="display:none"></div>
+              <div class="result-actions" id="result-actions" style="display:none">
+                <button class="btn-sm" onclick="copyResult()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  复制
+                </button>
+                <button class="btn-sm" onclick="generateReply()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                  重新生成
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- History View -->
+      <div id="view-history" style="display:none">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+          <div style="font-size:13px;color:var(--muted)">最近生成的回复记录</div>
+          <button class="btn-sm danger" onclick="clearHistory()">清空记录</button>
+        </div>
+        <div class="history-list" id="history-list">
+          <div class="empty-state">暂无历史记录</div>
+        </div>
+      </div>
+
+      <!-- Settings View -->
+      <div id="view-settings" style="display:none">
+        <div class="card">
+          <div class="card-title">公司信息设置</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:16px">填写后将自动融入生成的回复中，提升专业度</div>
+          <div class="settings-grid">
+            <div class="setting-field">
+              <label class="setting-label">公司名称（英文）</label>
+              <input class="setting-input" id="s-company" placeholder="e.g. Sunrise Hydraulic Co., Ltd.">
+            </div>
+            <div class="setting-field">
+              <label class="setting-label">联系人姓名（英文）</label>
+              <input class="setting-input" id="s-name" placeholder="e.g. David Chen">
+            </div>
+            <div class="setting-field">
+              <label class="setting-label">邮箱</label>
+              <input class="setting-input" id="s-email" placeholder="sales@yourcompany.com">
+            </div>
+            <div class="setting-field">
+              <label class="setting-label">WhatsApp / 电话</label>
+              <input class="setting-input" id="s-phone" placeholder="+86 138 0000 0000">
+            </div>
+          </div>
+          <div class="setting-field" style="margin-top:10px">
+            <label class="setting-label">主营产品描述（英文）</label>
+            <input class="setting-input" id="s-products" placeholder="e.g. hydraulic breakers (200kg-2000kg), compatible with 1-80 ton excavators, CE certified">
+          </div>
+          <div class="setting-field" style="margin-top:10px">
+            <label class="setting-label">核心优势（英文）</label>
+            <input class="setting-input" id="s-advantage" placeholder="e.g. 15 years experience, OEM available, fast delivery, competitive price">
+          </div>
+          <button class="save-settings-btn" onclick="saveSettings()">保存设置</button>
+        </div>
+
+        <div class="card section-gap">
+          <div class="card-title">账号与套餐</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)">
+            <div>
+              <div style="font-size:14px;font-weight:500">免费版</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">每日10次生成</div>
+            </div>
+            <button class="upgrade-btn" onclick="alert('升级功能即将上线，请联系客服')">升级 ¥199/月</button>
+          </div>
+          <div style="padding:12px 0;font-size:13px;color:var(--muted)">
+            今日已用 <span id="settings-used" style="color:var(--text);font-weight:500">0</span> / 10 次
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+  const FREE_LIMIT = 10;
+  let currentUser = null;
+  let selectedLang = 'English';
+  let selectedTone = 'professional and formal';
+  let selectedProduct = 'hydraulic breaker / hydraulic hammer';
+
+  function getStorage(key) { try { return JSON.parse(localStorage.getItem(key)); } catch(e) { return null; } }
+  function setStorage(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+  function getUsers() { return getStorage('tr_users') || {}; }
+  function saveUsers(u) { setStorage('tr_users', u); }
+  function getCurrentUser() { return getStorage('tr_current'); }
+  function setCurrentUser(u) { setStorage('tr_current', u); }
+
+  function getTodayKey(email) { return 'tr_usage_' + email + '_' + new Date().toISOString().slice(0,10); }
+  function getUsage(email) { return getStorage(getTodayKey(email)) || 0; }
+  function incUsage(email) { setStorage(getTodayKey(email), getUsage(email) + 1); }
+
+  function getHistory(email) { return getStorage('tr_history_' + email) || []; }
+  function saveHistory(email, h) { setStorage('tr_history_' + email, h.slice(0, 50)); }
+
+  function getCompanySettings(email) { return getStorage('tr_settings_' + email) || {}; }
+  function saveCompanySettings(email, s) { setStorage('tr_settings_' + email, s); }
+
+  function switchAuth(tab) {
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    document.getElementById('auth-form-login').style.display = tab === 'login' ? '' : 'none';
+    document.getElementById('auth-form-register').style.display = tab === 'register' ? '' : 'none';
+  }
+
+  function doLogin() {
+    const email = document.getElementById('login-email').value.trim();
+    const pass = document.getElementById('login-pass').value;
+    if (!email || !pass) { alert('请填写邮箱和密码'); return; }
+    const users = getUsers();
+    if (!users[email] || users[email].pass !== pass) { alert('邮箱或密码错误'); return; }
+    setCurrentUser({ email, name: users[email].name });
+    initApp();
+  }
+
+  function doRegister() {
+    const name = document.getElementById('reg-name').value.trim();
+    const email = document.getElementById('reg-email').value.trim();
+    const pass = document.getElementById('reg-pass').value;
+    if (!name || !email || !pass) { alert('请填写所有字段'); return; }
+    if (pass.length < 6) { alert('密码至少6位'); return; }
+    const users = getUsers();
+    if (users[email]) { alert('该邮箱已注册，请直接登录'); return; }
+    users[email] = { name, pass };
+    saveUsers(users);
+    setCurrentUser({ email, name });
+    initApp();
+  }
+
+  function doLogout() {
+    if (!confirm('确定退出登录？')) return;
+    setCurrentUser(null);
+    location.reload();
+  }
+
+  function initApp() {
+    currentUser = getCurrentUser();
+    if (!currentUser) { document.getElementById('authOverlay').style.display = 'flex'; document.getElementById('mainApp').style.display = 'none'; return; }
+    document.getElementById('authOverlay').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'flex';
+    document.getElementById('user-name-display').textContent = currentUser.name;
+    document.getElementById('user-avatar').textContent = currentUser.name.charAt(0).toUpperCase();
+    updateQuota();
+    loadCompanySettings();
+    setupOpts('lang-opts', v => selectedLang = v);
+    setupOpts('tone-opts', v => selectedTone = v);
+    setupOpts('product-opts', v => selectedProduct = v);
+  }
+
+  function updateQuota() {
+    const used = getUsage(currentUser.email);
+    const pct = Math.min(used / FREE_LIMIT * 100, 100);
+    document.getElementById('quota-label').textContent = used + '/' + FREE_LIMIT;
+    document.getElementById('quota-fill').style.width = pct + '%';
+    document.getElementById('quota-fill').style.background = used >= FREE_LIMIT ? 'var(--danger)' : 'var(--accent)';
+    document.getElementById('settings-used').textContent = used;
+    if (used >= FREE_LIMIT) {
+      document.getElementById('quota-warn').style.display = 'block';
+      document.getElementById('gen-btn').disabled = true;
+    }
+  }
+
+  function setupOpts(groupId, setter) {
+    document.getElementById(groupId).querySelectorAll('.opt').forEach(el => {
+      el.addEventListener('click', () => {
+        document.getElementById(groupId).querySelectorAll('.opt').forEach(o => o.classList.remove('active'));
+        el.classList.add('active');
+        setter(el.dataset.val);
+      });
+    });
+  }
+
+  function showView(v) {
+    ['tool','history','settings'].forEach(id => {
+      document.getElementById('view-'+id).style.display = id === v ? '' : 'none';
+      document.getElementById('nav-'+id).classList.toggle('active', id === v);
+    });
+    const titles = { tool: '智能回复生成', history: '历史记录', settings: '公司设置' };
+    document.getElementById('page-title').textContent = titles[v];
+    if (v === 'history') renderHistory();
+    if (v === 'settings') updateQuota();
+  }
+
+  async function generateReply() {
+    const inquiry = document.getElementById('inquiry-input').value.trim();
+    if (!inquiry) { alert('请先粘贴客户询盘内容'); return; }
+    const used = getUsage(currentUser.email);
+    if (used >= FREE_LIMIT) { alert('今日使用次数已达上限，请升级到专业版'); return; }
+
+    document.getElementById('gen-btn').disabled = true;
+    document.getElementById('loading-box').style.display = 'block';
+    document.getElementById('result-placeholder').style.display = 'none';
+    document.getElementById('result-text').style.display = 'none';
+    document.getElementById('result-actions').style.display = 'none';
+
+    const s = getCompanySettings(currentUser.email);
+    const companyContext = s.company ? `
+Company: ${s.company}
+Contact: ${s.contactName || ''}
+Email: ${s.email || ''}
+Phone/WhatsApp: ${s.phone || ''}
+Products: ${s.products || selectedProduct}
+Advantages: ${s.advantage || ''}` : '';
+
+    const prompt = `You are a professional foreign trade sales representative.
+${companyContext ? 'Company info:\n' + companyContext : 'Product: ' + selectedProduct}
+
+Customer inquiry:
+---
+${inquiry}
+---
+
+Write a ${selectedTone} reply email in ${selectedLang}.
+- Acknowledge the inquiry warmly
+- Briefly introduce the company/product capability
+- Ask 1-2 clarifying questions (quantity, specs, application)
+- Mention competitive pricing and support
+- End with a clear call to action
+${s.contactName ? '- Sign off with: ' + s.contactName + (s.company ? ', ' + s.company : '') : ''}
+- Keep it 150-200 words, email body only (no subject line)`;
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] })
+      });
+      const data = await resp.json();
+      const text = data.content.map(i => i.text || '').join('');
+      document.getElementById('result-text').textContent = text;
+      document.getElementById('result-text').style.display = 'block';
+      document.getElementById('result-actions').style.display = 'flex';
+      incUsage(currentUser.email);
+      updateQuota();
+      addHistory(inquiry, text);
+    } catch(e) {
+      alert('生成失败，请重试');
+      document.getElementById('result-placeholder').style.display = 'block';
+    } finally {
+      document.getElementById('loading-box').style.display = 'none';
+      const used2 = getUsage(currentUser.email);
+      document.getElementById('gen-btn').disabled = used2 >= FREE_LIMIT;
+    }
+  }
+
+  function copyResult() {
+    const text = document.getElementById('result-text').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.result-actions .btn-sm');
+      const orig = btn.innerHTML;
+      btn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg> 已复制';
+      setTimeout(() => btn.innerHTML = orig, 2000);
+    });
+  }
+
+  function addHistory(inquiry, reply) {
+    const h = getHistory(currentUser.email);
+    h.unshift({ inquiry, reply, lang: selectedLang, product: selectedProduct, time: new Date().toLocaleString('zh-CN') });
+    saveHistory(currentUser.email, h);
+  }
+
+  function renderHistory() {
+    const h = getHistory(currentUser.email);
+    const el = document.getElementById('history-list');
+    if (!h.length) { el.innerHTML = '<div class="empty-state">暂无历史记录</div>'; return; }
+    el.innerHTML = h.map((item, i) => `
+      <div class="history-item" onclick="loadHistory(${i})">
+        <div class="history-meta">
+          <span class="history-lang">${item.lang} · ${item.product}</span>
+          <span class="history-time">${item.time}</span>
+        </div>
+        <div class="history-preview">${item.inquiry.slice(0,80)}...</div>
+      </div>`).join('');
+  }
+
+  function loadHistory(i) {
+    const h = getHistory(currentUser.email);
+    const item = h[i];
+    document.getElementById('inquiry-input').value = item.inquiry;
+    document.getElementById('result-text').textContent = item.reply;
+    document.getElementById('result-text').style.display = 'block';
+    document.getElementById('result-placeholder').style.display = 'none';
+    document.getElementById('result-actions').style.display = 'flex';
+    showView('tool');
+  }
+
+  function clearHistory() {
+    if (!confirm('确定清空所有历史记录？')) return;
+    setStorage('tr_history_' + currentUser.email, []);
+    renderHistory();
+  }
+
+  function loadCompanySettings() {
+    const s = getCompanySettings(currentUser.email);
+    if (s.company) document.getElementById('s-company').value = s.company;
+    if (s.contactName) document.getElementById('s-name').value = s.contactName;
+    if (s.email) document.getElementById('s-email').value = s.email;
+    if (s.phone) document.getElementById('s-phone').value = s.phone;
+    if (s.products) document.getElementById('s-products').value = s.products;
+    if (s.advantage) document.getElementById('s-advantage').value = s.advantage;
+  }
+
+  function saveSettings() {
+    const s = {
+      company: document.getElementById('s-company').value,
+      contactName: document.getElementById('s-name').value,
+      email: document.getElementById('s-email').value,
+      phone: document.getElementById('s-phone').value,
+      products: document.getElementById('s-products').value,
+      advantage: document.getElementById('s-advantage').value
+    };
+    saveCompanySettings(currentUser.email, s);
+    const btn = document.querySelector('.save-settings-btn');
+    btn.textContent = '✓ 已保存';
+    setTimeout(() => btn.textContent = '保存设置', 2000);
+  }
+
+  initApp();
+</script>
+</body>
+</html>
